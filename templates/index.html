@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Domo News Monitor</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f9;
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        .controls {
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        #status {
+            margin-left: 10px;
+            font-weight: bold;
+        }
+
+        .news-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .news-item {
+            background: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .news-item.new {
+            border-left: 5px solid #28a745;
+        }
+
+        .news-title {
+            font-size: 1.1em;
+            font-weight: bold;
+        }
+
+        .news-date {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .news-meta {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 0.8em;
+            color: white;
+            margin-bottom: 5px;
+        }
+
+        .news-title-link {
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .news-title-link:hover .news-title {
+            text-decoration: underline;
+            color: #007bff;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Domo News Monitor</h1>
+
+    <div class="controls">
+        <button onclick="checkUpdates()">Check for Updates Now</button>
+        <span style="margin: 0 10px;">|</span>
+        <label for="daysInput">Fetch last </label>
+        <input type="number" id="daysInput" value="30" min="1" max="365" style="width: 50px; padding: 5px;">
+        <label for="daysInput"> days</label>
+        <button onclick="fetchHistory()" style="background-color: #28a745; margin-left: 5px;">Fetch History</button>
+        <span id="status"></span>
+    </div>
+
+    <ul class="news-list" id="newsList">
+        {% for item in news %}
+        <li class="news-item">
+            <div>
+                <span class="badge" style="background-color: {{ item.color }};">{{ item.meta_keywords.hk }}</span>
+                <a href="https://domo.hkgamestar.com/article-detail.html?id={{ item.id }}" target="_blank"
+                    class="news-title-link">
+                    <div class="news-title">{{ item.title }}</div>
+                </a>
+            </div>
+            <div class="news-meta">
+                <span class="news-date">{{ item.created_date }}</span>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+
+    <script>
+        function checkUpdates() {
+            const status = document.getElementById('status');
+            status.textContent = "Checking...";
+            status.style.color = "blue";
+
+            fetch('/check')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'updated' || data.status === 'initialized') {
+                        status.textContent = `Found ${data.new_count || data.news.length} new items! Refreshing...`;
+                        status.style.color = "green";
+                        setTimeout(() => location.reload(), 1000);
+                    } else if (data.status === 'no_change') {
+                        status.textContent = "No new updates found.";
+                        status.style.color = "gray";
+                    } else {
+                        status.textContent = "Error checking updates.";
+                        status.style.color = "red";
+                    }
+                })
+                .catch(err => {
+                    console.error(err);
+                    status.textContent = "Network error.";
+                    status.style.color = "red";
+                });
+        }
+
+        function fetchHistory() {
+            const days = document.getElementById('daysInput').value;
+            const status = document.getElementById('status');
+            status.textContent = `Fetching news from last ${days} days...`;
+            status.style.color = "blue";
+
+            fetch(`/fetch_history?days=${days}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'fetched') {
+                        status.textContent = `Fetched ${data.count} items. Refreshing...`;
+                        status.style.color = "green";
+                        setTimeout(() => location.reload(), 1000);
+                    } else {
+                        status.textContent = "Error fetching history.";
+                        status.style.color = "red";
+                    }
+                })
+                .catch(err => {
+                    console.error(err);
+                    status.textContent = "Network error.";
+                    status.style.color = "red";
+                });
+        }
+    </script>
+</body>
+
+</html>
